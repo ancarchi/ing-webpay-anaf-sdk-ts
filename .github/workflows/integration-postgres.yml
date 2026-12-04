@@ -1,0 +1,52 @@
+name: PostgreSQL ACID integration
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  postgres-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22"]
+    services:
+      postgres:
+        image: postgres:18@sha256:a47637053e65dc7112aeb7353feb8b87954982ad5fd4524908c284d90d71b5e3
+        env:
+          POSTGRES_USER: sdk_fixture
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: sdk_integration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sdk_fixture -d sdk_integration_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: sdk_fixture
+      PGPASSWORD: disposable_only
+      PGDATABASE: sdk_integration_test
+      SDK_TEST_DB_CONFIRM: synthetic-disposable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install isolated PostgreSQL CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          psql --version
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Exercise SDK with real PostgreSQL ACID ports
+        run: npm run test:integration:postgres

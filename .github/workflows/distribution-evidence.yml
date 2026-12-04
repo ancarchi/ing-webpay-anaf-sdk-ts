@@ -1,0 +1,44 @@
+name: Distribution reproducibility and license evidence
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20","22"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci --ignore-scripts
+      - name: Independent clean builds and npm tarballs
+        run: node scripts/verify-reproducibility.mjs "$RUNNER_TEMP/distribution-evidence"
+      - name: Test clean-history allowlist
+        run: node --test integration-tests/clean-history.test.mjs
+      - name: Prepare and verify private clean-history source and package
+        run: node scripts/export-clean-history.mjs "$RUNNER_TEMP/distribution-evidence/clean-history"
+      - name: Capture installed license and notice texts
+        if: always()
+        run: node scripts/inventory-license-texts.mjs "$RUNNER_TEMP/distribution-evidence/licenses"
+      - name: Test tarball evidence controls
+        run: node --test integration-tests/license-tarballs.test.mjs
+      - name: Inspect missing and platform-specific locked tarballs
+        run: node scripts/inventory-license-tarballs.mjs "$RUNNER_TEMP/distribution-evidence/licenses"
+      - name: Retain private evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: distribution-node-${{ matrix.node-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/distribution-evidence/
+          if-no-files-found: error
+          retention-days: 30

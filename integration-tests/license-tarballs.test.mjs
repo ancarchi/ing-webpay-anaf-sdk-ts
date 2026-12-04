@@ -1,0 +1,11 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {classifyMembers,validateLockedTarball} from "../scripts/inventory-license-tarballs.mjs";
+const bytes=Buffer.from("synthetic tarball");
+const entry={resolved:"https://registry.npmjs.org/example/-/example-1.0.0.tgz",integrity:"sha512-"+createHash("sha512").update(bytes).digest("base64")};
+test("locked bytes accepted",()=>assert.doesNotThrow(()=>validateLockedTarball(entry,bytes)));
+test("changed bytes rejected",()=>assert.throws(()=>validateLockedTarball(entry,Buffer.from("changed")),/integrity/));
+test("nonregistry URL rejected",()=>assert.throws(()=>validateLockedTarball({...entry,resolved:"https://example.test/p.tgz"},bytes),/URL/));
+test("license and readme candidates distinguished",()=>assert.deepEqual(classifyMembers(["package/LICENSE","package/docs/NOTICE.txt","package/README.md","package/../LICENSE","/LICENSE"]),{texts:["package/LICENSE","package/docs/NOTICE.txt"],readmes:["package/README.md"]}));
+test("ambiguous duplicate members rejected",()=>assert.throws(()=>classifyMembers(["package/LICENSE","package/LICENSE"]),/Duplicate/));

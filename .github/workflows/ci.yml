@@ -1,0 +1,89 @@
+name: CI
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci --ignore-scripts
+      - name: Privacy, types, regression tests, build
+        run: npm run check
+      - name: Whole-source branch coverage
+        run: npx --no-install jest --runInBand --coverage --collectCoverageFrom='src/**/*.ts' --coverageReporters=text --coverageReporters=json-summary --coverageReporters=json
+      - name: Generated properties, dedicated parser fuzz and bounded synthetic load
+        run: SDK_ADVANCED_REPORT=coverage/advanced.json node integration-tests/advanced/generated.mjs all
+      - name: Retain advanced verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: advanced-node-${{ matrix.node-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 30
+  mutation-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - name: AST mutation baseline (bounded deterministic sample)
+        run: node integration-tests/advanced/mutation.mjs
+      - name: Retain mutation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mutation-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: coverage/mutation.json
+          if-no-files-found: warn
+          retention-days: 30
+  mutation-full:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - name: Execute complete enumerated AST operator shard
+        env:
+          SDK_MUTATION_LIMIT: "0"
+          SDK_MUTATION_SHARDS: "8"
+          SDK_MUTATION_SHARD: ${{ matrix.shard }}
+        run: node integration-tests/advanced/mutation.mjs
+      - name: Retain shard evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mutation-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: coverage/mutation.json
+          if-no-files-found: warn
+          retention-days: 30

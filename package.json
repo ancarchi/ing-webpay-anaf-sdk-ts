@@ -1,0 +1,59 @@
+{
+  "name": "ing-webpay-anaf-sdk-ts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent ING WebPay and ANAF e-Factura TypeScript SDK: payments, recurring billing, OAuth2, UBL and SPV",
+  "license": "Apache-2.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "docs"
+  ],
+  "scripts": {
+    "verify:privacy": "node scripts/check-public-content.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest --runInBand",
+    "check": "npm run verify:privacy && npm run verify:supply-chain && npm run verify:source-spacing && npm run typecheck && npm test && npm run build && npm run test:provider:contracts && npm run verify:package",
+    "verify:package": "node scripts/verify-package-consumer.mjs",
+    "verify:source-spacing": "node scripts/check-source-spacing.mjs",
+    "test:integration:postgres": "node integration-tests/postgres/run.mjs",
+    "test:provider:contracts": "node --test integration-tests/providers/offline-contracts.test.mjs",
+    "verify:supply-chain": "node scripts/check-supply-chain.mjs && node --test integration-tests/supply-chain.test.mjs"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.15.8",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "jest": "^30.2.0",
+    "typescript": "^5.9.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "overrides": {
+    "glob": "14.0.2",
+    "minimatch": "11.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ancarchi/ing-webpay-anaf-sdk-ts.git"
+  },
+  "homepage": "https://github.com/ancarchi/ing-webpay-anaf-sdk-ts#readme",
+  "bugs": {
+    "url": "https://github.com/ancarchi/ing-webpay-anaf-sdk-ts/issues"
+  }
+}

@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { inspectSupplyChain } from "../scripts/check-supply-chain.mjs";
+const fixture=()=>[JSON.parse(readFileSync(new URL("../package.json",import.meta.url),"utf8")),JSON.parse(readFileSync(new URL("../package-lock.json",import.meta.url),"utf8"))];
+const modify=(fn)=>{const [m,l]=fixture();fn(m,l,Object.values(l.packages).find(x=>x.dev===true));return inspectSupplyChain(m,l).problems;};
+test("current locked dependency policy",()=>assert.deepEqual(modify(()=>{}),[]));
+test("reject runtime dependencies",()=>assert.ok(modify(m=>m.dependencies={sample:"1.0.0"}).some(x=>x.includes("runtime"))));
+test("reject missing integrity",()=>assert.ok(modify((m,l,p)=>delete p.integrity).some(x=>x.includes("integrity"))));
+test("reject alternate registry",()=>assert.ok(modify((m,l,p)=>p.resolved="https://example.test/sample.tgz").some(x=>x.includes("registry"))));
+test("reject unexpected license",()=>assert.ok(modify((m,l,p)=>p.license="UNKNOWN").some(x=>x.includes("license"))));
+test("reject changed manifest without lock",()=>assert.ok(modify(m=>m.devDependencies.sample="1.0.0").some(x=>x.includes("mismatch"))));
+test("reject unauthorized publication flag",()=>assert.ok(modify(m=>m.private=false).some(x=>x.includes("private"))));
